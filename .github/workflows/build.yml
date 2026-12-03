@@ -12,6 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unzip project and apply fixes
+        run: |
+          unzip -q IconStudio.zip
+          cp settings.gradle IconStudio/settings.gradle
+          cp gradle.properties IconStudio/gradle.properties
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,13 +35,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-          cache-read-only: false
 
-      - name: Build debug APK (with retries)
+      - name: Build debug APK
+        working-directory: IconStudio
         run: |
           for i in 1 2 3 4; do
             gradle assembleDebug --no-daemon --stacktrace && exit 0
-            echo "Build failed (attempt $i) - waiting before retry..."
+            echo "Build failed (attempt $i) - retrying..."
             sleep $((i * 45))
           done
           exit 1
@@ -43,4 +49,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: IconStudio-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: IconStudio/app/build/outputs/apk/debug/*.apk
