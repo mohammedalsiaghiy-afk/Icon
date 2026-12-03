@@ -2,40 +2,45 @@ name: Build APK
 
 on:
   push:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
-      - name: Unzip project
-        run: |
-          unzip -q IconStudio.zip -d project
-          ls project
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install NDK, CMake and accept licenses
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "cmake;3.22.1" "ndk;26.1.10909125" "platforms;android-34" "build-tools;34.0.0"
+          for i in 1 2 3; do
+            sdkmanager "cmake;3.22.1" "ndk;26.1.10909125" && break
+            echo "retry $i"; sleep 20
+          done
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+          cache-read-only: false
 
-      - name: Build debug APK
-        working-directory: project/IconStudio
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug APK (with retries)
+        run: |
+          for i in 1 2 3 4; do
+            gradle assembleDebug --no-daemon --stacktrace && exit 0
+            echo "Build failed (attempt $i) - waiting before retry..."
+            sleep $((i * 45))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: IconStudio-debug-apk
-          path: project/IconStudio/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
