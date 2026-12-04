@@ -23,12 +23,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install NDK and CMake
+      - name: Install NDK and CMake (preinstalled SDK)
         run: |
+          yes | sdkmanager --licenses > /dev/null || true
           for i in 1 2 3; do
-            sdkmanager "cmake;3.22.1" "ndk;26.1.10909125" && break
+            sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1" "ndk;26.1.10909125" && break
             echo "retry $i"; sleep 20
           done
 
